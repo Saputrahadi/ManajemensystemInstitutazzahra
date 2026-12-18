@@ -42,6 +42,13 @@ php artisan test
 php artisan test --filter=RbacUnitScopingTest   # single test class
 ```
 
+End-to-end browser tests (Playwright, `tests/e2e/`, desktop + Pixel 7 projects) — needs `npm run build` first; uses its own `database/e2e.sqlite`, reset by `tests/e2e/global-setup.ts` (`migrate:fresh --seed` + `E2eSeeder`, a fixture-only seeder deliberately **not** called by `DatabaseSeeder`). See [docs/sop/e2e-testing.md](docs/sop/e2e-testing.md):
+
+```bash
+npm run test:e2e                                  # = npx playwright test
+npx playwright test -g "403" --project=desktop
+```
+
 Tests are organized per module under `tests/Feature/<Module>/` (currently only `Core/`, since Fase 0 is the only module) — put new domain tests in a matching subfolder rather than flat in `tests/Feature/`, following the structure in the Master Blueprint.
 
 `scripts/` holds ops scripts (`deploy.sh`, `backup.sh`, `maintenance.sh`) for a Linux target — see [docs/sop/deployment.md](docs/sop/deployment.md). `docs/` holds human-facing architecture docs and SOPs (Indonesian, matching the rest of the project) — start at [docs/README.md](docs/README.md); this CLAUDE.md file is the AI-agent-facing counterpart and intentionally overlaps with [docs/architecture.md](docs/architecture.md) rather than deferring to it.
@@ -86,10 +93,13 @@ Discovered by actually running the app for the first time — none of these are 
 - **The `documents` migration double-declared an index**: `nullableMorphs('documentable')` already creates an index on `(documentable_type, documentable_id)`; an explicit `$table->index([...])` for the same columns right after it caused `migrate` to fail (at least on SQLite). Removed the redundant explicit index.
 - **`composer.json` pins `optimize-autoloader: true`**, so the autoloader is classmap-based — adding a new PHP class file (e.g. a new Filament Resource/Page/Policy) is invisible to the app until `composer dump-autoload` runs, even though PSR-4 would normally pick it up automatically. Forget this step and you'll see `Class "..." not found` errors that look unrelated to what you just added.
 - **`php artisan filament:assets` was never run**, so `public/css/filament/*` and `public/js/filament/*` 404'd — this silently broke *all* interactive panel chrome (sidebar collapse/expand, file upload widget, inline validation error rendering), not just newly-added resources. Re-run this after any `composer update` that touches a `filament/*` package.
+- **`composer.lock` currently requires PHP ≥ 8.4.1** (Symfony 8.x components), even though `composer.json` says `^8.3` and CI tests 8.3 — `composer install` fails on PHP 8.3. Until the lock is re-resolved (e.g. `composer config platform.php 8.3.x` + `composer update`), use PHP 8.4+ locally.
+- **`npm run build` needs network access to `fonts.bunny.net`** — `vite.config.js`'s `bunny('Instrument Sans')` font plugin downloads the font at build time and the build fails without it.
 - `.env.example` defaults to `pgsql`/`redis` for DB/session/cache/queue; for local dev without those services, `sqlite` + `file`/`sync` drivers work fine and match what `phpunit.xml` already uses for tests.
 - **SQLite returns `decimal`-cast columns as raw PHP floats (not strings) once a model is re-queried**, which Laravel's `decimal:N` cast forwards straight into `Brick\Math\BigDecimal::of()` — a call that `brick/math` has deprecated for float input (will hard-error in 0.15). PostgreSQL/MySQL return decimal columns as strings, so this is SQLite-only and won't reproduce in production. Any code path that reads a `decimal`-cast attribute off a freshly-queried (not freshly-created) model for arithmetic must use `$model->getRawOriginal('column')` instead of the normal accessor — see `App\Models\HasilAkademik\StudentSemesterResult::computeForPeriod()` for the pattern and [docs/hasil-akademik.md](docs/hasil-akademik.md) for the full writeup (found via `set_error_handler()` + `debug_print_backtrace()` in tinker, not code review). Filament `TextColumn`s that merely *display* a decimal value still trigger the same deprecation notice on SQLite — left as-is since it's cosmetic (log noise only, no data ever computed from it).
 
 ## Conventions
 
 - Code comments, UI strings, and blueprint references are in Indonesian; the blueprint itself is referred to inline as `#<section>` (e.g. `#keamanan`, `#arsitektur`, `#api`) — these are pointers into an external Master Blueprint document, not files in this repo.
+- Project-local Claude Code skills live in `.claude/skills/` (third-party, vendored verbatim with their LICENSE; provenance in `.claude/skills/SOURCES.md`). Before adding another, read its files (scripts, hooks) first — see [docs/audit-ai-tooling.md](docs/audit-ai-tooling.md) for which candidates were rejected and why (notably: React-only component libraries don't fit this Blade/Livewire stack, and Alpine must not be installed separately since Livewire 3 bundles it).
 - Style: `laravel` preset via StyleCI ([.styleci.yml](.styleci.yml)), `laravel/pint` available as a dev dependency.

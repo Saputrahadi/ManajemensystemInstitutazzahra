@@ -37,6 +37,10 @@ yang sudah mulai dibangun. Untuk gambaran fitur & cara pakai singkat, lihat
   development lokal, termasuk masalah yang sudah pernah ditemui.
 - [sop/deployment.md](sop/deployment.md) — SOP deploy ke server, backup
   database, dan mode maintenance, mengacu ke script di `../scripts/`.
+- [sop/e2e-testing.md](sop/e2e-testing.md) — SOP tes end-to-end Playwright
+  (browser sungguhan, desktop + mobile, database E2E terpisah).
+- [audit-ai-tooling.md](audit-ai-tooling.md) — audit skill/library AI coding
+  agent dan rekomendasi instalasinya.
 
 Dokumen ini akan bertambah seiring modul baru (Akademik, Keuangan, dst.)
 dibangun pada fase berikutnya — setiap modul sebaiknya punya halaman

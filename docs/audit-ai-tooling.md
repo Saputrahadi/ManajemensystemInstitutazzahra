@@ -1,6 +1,6 @@
 # Audit Kemampuan & Rekomendasi Instalasi AI Tooling
 
-Tanggal audit: 18 Desember 2026. Status: **rekomendasi — belum ada yang dipasang dari daftar ini** kecuali yang ditandai "sudah terpasang".
+Tanggal audit: 18 Desember 2026. Status: rekomendasi §3 nomor 1–2 **sudah dipasang** (18 Desember 2026, atas persetujuan) — lihat §6.
 
 Setiap repositori di-clone dan dibaca isinya (SKILL.md, skrip, hook, lisensi) sebelum dinilai. Tanggal "commit terakhir" diambil langsung dari repositori saat audit.
 
@@ -12,7 +12,7 @@ Setiap repositori di-clone dan dibaca isinya (SKILL.md, skrip, hook, lisensi) se
 | UI admin | Filament 3.2 (`/admin`), warna `primary #2f6b4f`, `warning #c79a3d`, tanpa custom theme | Filament 3 mem-*bundle* Tailwind **v3** sendiri; custom theme Filament butuh Tailwind v3 terpisah |
 | UI portal | Livewire 3 + Blade, layout tunggal `components/layouts/app.blade.php`, `max-w-5xl` | Belum ada sidebar, belum ada komponen Blade reusable (hanya layout) |
 | CSS | Tailwind **v4** via `@tailwindcss/vite`; token `brand-*` (hijau) dan `gold-*` di `resources/css/app.css` | Fondasi design token sudah ada, tapi baru 7 warna; belum ada token tipografi/spacing/radius/shadow |
-| Font | `--font-sans: 'Instrument Sans'` dideklarasikan, **tapi tidak pernah dimuat** (tidak ada `<link>` font di view mana pun) | Semua halaman portal jatuh ke font sistem — temuan nyata, mudah diperbaiki |
+| Font | `--font-sans: 'Instrument Sans'`, dimuat saat build lewat plugin `bunny()` di `vite.config.js` (self-hosted ke `public/build`) | Sudah benar. *Koreksi: versi awal laporan ini keliru menyebut font tidak pernah dimuat.* Catatan: build butuh akses ke `fonts.bunny.net` |
 | JavaScript | `resources/js/app.js` kosong; Alpine.js sudah ikut Livewire 3 | **Jangan** pasang Alpine terpisah (akan dimuat dua kali) |
 | Interaktivitas | Hanya 1 pemakaian `x-data`/`x-transition` di seluruh view | Hampir belum ada micro-interaction |
 | Testing | `tests/Feature/Core` saja (3 file). PMB, SIAKAD, Keuangan, Sistem Dosen **tanpa tes otomatis** — selama ini diverifikasi manual via tinker/klik | Celah QA terbesar proyek ini |
@@ -86,7 +86,7 @@ Setiap repositori di-clone dan dibaca isinya (SKILL.md, skrip, hook, lisensi) se
 
 Ini perubahan kode, bukan instalasi — diusulkan sebagai pekerjaan berikutnya:
 
-1. **Muat font Instrument Sans** yang sudah dideklarasikan (self-host via npm/Vite atau `<link>` font), agar tipografi konsisten.
+1. ~~Muat font Instrument Sans~~ — *dicabut: font sudah dimuat lewat `vite.config.js`.*
 2. **Lengkapi design token** di `resources/css/app.css`: skala warna `brand`/`gold` penuh (50–950), warna semantik (success/danger/info), radius, shadow, skala tipografi.
 3. **Pustaka komponen Blade** (`resources/views/components/ui/`): button, card, stat-card, badge, table, empty-state, skeleton, modal, alert — dipakai bersama portal Dosen dan portal Mahasiswa nanti.
 4. **Layout portal dengan sidebar** responsif (drawer di mobile) menggantikan navbar tunggal `max-w-5xl`.
@@ -96,3 +96,19 @@ Ini perubahan kode, bukan instalasi — diusulkan sebagai pekerjaan berikutnya:
 ## 5. Catatan atas "Master Prompt"
 
 Prinsip di master prompt (audit dulu, jangan paksakan React di proyek Blade/Livewire, jangan pasang dependency tidak perlu, uji di browser sebelum menyatakan selesai) sejalan dengan konvensi proyek ini. Bila ingin aturan itu berlaku permanen di setiap sesi, ringkasannya bisa ditambahkan ke `CLAUDE.md` — perubahan itu juga menunggu persetujuan.
+
+## 6. Hasil instalasi (18 Desember 2026)
+
+| Yang dipasang | Lokasi | Verifikasi |
+|---|---|---|
+| Skill `ui-ux-pro-max` (commit `33026f9`, MIT) | `.claude/skills/ui-ux-pro-max/` + `LICENSE`; dicatat di `.claude/skills/SOURCES.md` | `scripts/search.py` dijalankan dan mengembalikan hasil |
+| `@playwright/test` **1.63.0** (di-pin persis, cocok dengan browser terpasang) | `package.json` (devDependency + script `test:e2e`), `package-lock.json` (+46 baris, tanpa perubahan lain) | — |
+| Konfigurasi & tes E2E | `playwright.config.ts`, `tests/e2e/*`, `database/seeders/E2eSeeder.php`, `.gitignore` | **20/20 lulus** (10 skenario × desktop + Pixel 7), lihat `docs/sop/e2e-testing.md` |
+
+Yang **tidak** diubah: `vite.config.js`, `composer.json`/`composer.lock`, konfigurasi Filament, kode aplikasi.
+
+### Masalah yang ditemukan saat instalasi (belum diperbaiki)
+
+1. **`composer.lock` butuh PHP ≥ 8.4.1** (Symfony 8.x), padahal `composer.json` menulis `^8.3` dan CI menguji PHP 8.3 → `composer install` gagal di PHP 8.3, termasuk job CI 8.3. Untuk menjalankan tes, dependency di-resolve ulang di folder terpisah khusus sesi ini; `composer.lock` di repo tidak diubah.
+2. **`tests/Feature/Core/ExampleTest` gagal** — mengharapkan `GET /` = 200, padahal route `/` sengaja redirect (302) ke `/login` atau `/dashboard`. 7 tes PHPUnit lain lulus.
+3. **`npm run build` butuh akses ke `fonts.bunny.net`** — tanpa itu build gagal (di container cloud ini host tersebut diblokir; build untuk E2E memakai config sementara tanpa plugin font).
